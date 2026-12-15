@@ -1,0 +1,77 @@
+[
+  {
+    "key": "neutral",
+    "label": "自然行走",
+    "file": "walks",
+    "clip": "Walk_Neutral",
+    "params": {
+      "stride": 24,
+      "speed": 1,
+      "armSwing": 18,
+      "lean": 3,
+      "bounce": 0.025,
+      "cycles": 1,
+      "name": "Walk_Neutral"
+    }
+  },
+  {
+    "key": "slow",
+    "label": "慢速小步",
+    "file": "walks",
+    "clip": "Walk_Slow",
+    "params": {
+      "stride": 12,
+      "speed": 0.7,
+      "armSwing": 6,
+      "lean": 0,
+      "bounce": 0.025,
+      "cycles": 1,
+      "name": "Walk_Slow"
+    }
+  },
+  {
+    "key": "brisk",
+    "label": "快速大步",
+    "file": "walks",
+    "clip": "Walk_Brisk",
+    "params": {
+      "stride": 38,
+      "speed": 1.35,
+      "armSwing": 40,
+      "lean": 14,
+      "bounce": 0.025,
+      "cycles": 1,
+      "name": "Walk_Brisk"
+    }
+  },
+  {
+    "key": "proud",
+    "label": "挺拔 · 大摆臂",
+    "file": "proud",
+    "clip": "Motion_62bb3f601650_v001",
+    "params": {
+      "stride": 24,
+      "speed": 1,
+      "armSwing": 30,
+      "lean": 0,
+      "bounce": 0.025,
+      "cycles": 1,
+      "name": "Motion_62bb3f601650_v001"
+    }
+  },
+  {
+    "key": "numeric",
+    "label": "数值控制示例",
+    "file": "numeric",
+    "clip": "Motion_e13e87983e0f_v001",
+    "params": {
+      "stride": 18,
+      "speed": 0.8,
+      "armSwing": 10,
+      "lean": 5,
+      "bounce": 0.025,
+      "cycles": 1,
+      "name": "Motion_e13e87983e0f_v001"
+    }
+  }
+]

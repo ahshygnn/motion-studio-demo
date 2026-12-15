@@ -1,0 +1,36 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id), viewport=$('viewport');
+const catalog=await (await fetch('catalog.json')).json();
+const scene=new THREE.Scene();scene.background=new THREE.Color('#202936');
+const camera=new THREE.PerspectiveCamera(35,1,.01,200);
+let renderer,mixer,model,action,current,playing=true,pending=false,awaiting=false,loadId=0,height=2,center=new THREE.Vector3();
+const loader=new GLTFLoader();
+try{renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;viewport.prepend(renderer.domElement);}catch(e){$('load-state').textContent='当前浏览器无法启用 WebGL，请使用桌面浏览器';throw e;}
+scene.add(new THREE.HemisphereLight(0xe1edff,0x656154,2.8));
+const sun=new THREE.DirectionalLight(0xffffff,3);sun.position.set(3,7,4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x263141,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(20,40,0x526176,0x344153);scene.add(grid);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,1,0);
+function frame(view='perspective'){const offsets={front:[0,.3,3],side:[3,.3,0],perspective:[2,.6,2.8]};const v=offsets[view];camera.position.set(center.x+height*v[0],center.y+height*v[1],center.z+height*v[2]);controls.target.copy(center);controls.update();}
+document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>frame(b.dataset.camera));
+function showParams(row){$('params').replaceChildren();for(const [key,label,unit]of[['stride','步幅','°'],['speed','节奏','×'],['armSwing','摆臂','°'],['lean','前倾','°'],['bounce','起伏','（腿长比例）']]){const x=document.createElement('span');x.textContent=label+' '+row.params[key]+unit;$('params').append(x);}}
+async function select(key){const row=catalog.find(x=>x.key===key),id=++loadId;pending=true;$('load-state').textContent='加载动作中…';try{const gltf=await loader.loadAsync('assets/'+row.file+'.glb');if(id!==loadId)return;
+if(mixer)mixer.stopAllAction();if(model){scene.remove(model);model.traverse(x=>{x.geometry?.dispose();if(x.material){for(const m of Array.isArray(x.material)?x.material:[x.material]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}}});}
+model=gltf.scene;model.traverse(x=>{if(x.isMesh){x.castShadow=true;x.receiveShadow=true;}});scene.add(model);const box=new THREE.Box3().setFromObject(model);height=Math.max(box.max.y-box.min.y,.1);box.getCenter(center);ground.position.y=box.min.y-.005;grid.position.y=box.min.y;sun.shadow.camera.left=-height*2;sun.shadow.camera.right=height*2;sun.shadow.camera.top=height*2;sun.shadow.camera.bottom=-height*2;sun.shadow.camera.updateProjectionMatrix();
+const clip=gltf.animations.find(x=>x.name===row.clip);if(!clip)throw new Error('示例动画片段缺失');mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(clip);action.play();action.paused=!playing;current=row;frame();$('clip-title').textContent=row.label;$('load-state').textContent='示例动作已加载';$('glb').href='assets/'+row.file+'.glb';$('project').href='assets/'+row.file+'.animproj.json';showParams(row);document.querySelectorAll('[data-version]').forEach(b=>{b.classList.toggle('active',b.dataset.version===key);b.setAttribute('aria-pressed',String(b.dataset.version===key));});
+}catch(e){$('load-state').textContent='动作加载失败，请刷新重试';console.error(e);}finally{if(id===loadId)pending=false;}}
+for(const row of catalog){const b=document.createElement('button');b.textContent=row.label;b.dataset.version=row.key;b.onclick=()=>{select(row.key);$('intent').textContent='正在查看已验证的“'+row.label+'”示例。下列数值来自该动画工程的生成器记录；切换版本不会生成新动作。';};$('versions').append(b);}
+const resize=new ResizeObserver(()=>{const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();});resize.observe(viewport);
+const clock=new THREE.Clock();renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.1);if(mixer&&action){if(playing&&!pending)mixer.update(dt*Number($('rate').value));const duration=action.getClip().duration;$('timeline').value=String(action.time/duration*1000);$('time').textContent=action.time.toFixed(2)+' s';}controls.update();renderer.render(scene,camera);});
+$('play').onclick=()=>{playing=!playing;if(action)action.paused=!playing;$('play').textContent=playing?'暂停':'播放';$('play').setAttribute('aria-label',playing?'暂停动画':'播放动画');};
+$('timeline').oninput=()=>{if(action){action.time=Number($('timeline').value)/1000*action.getClip().duration;mixer.update(0);}};
+function message(role,text){document.querySelector('.intro')?.remove();const a=document.createElement('article');a.className='msg '+role;const label=document.createElement('small');label.textContent=role==='user'?'你':'动作助手 · 预置演示';const p=document.createElement('p');p.textContent=text;a.append(label,p);$('messages').append(a);$('messages').scrollTop=$('messages').scrollHeight;}
+function finish(key,text){awaiting=false;$('answer').hidden=true;message('assistant',text);select(key);$('intent').textContent=key==='proud'?'示例选择：加大摆臂、挺直上身。固定适配策略将 larger 映射为 30°、upright 映射为 0°；这是演示策略，不代表用户指定了这些数值。':'展示已验证的动作示例，未进行本次在线生成。数值来自对应工程记录。';}
+$('composer').onsubmit=e=>{e.preventDefault();const text=$('message').value.trim();if(!text)return;$('message').value='';message('user',text);const normalized=text.replace(/[，,。\s]/g,'');if(normalized==='加大摆臂挺直上身'&&awaiting){finish('proud','演示结果：选择大摆臂与挺直上身。现在播放对应的已验证动作，可以切换版本比较或下载工程。');}else if(text==='让这个角色走得更骄傲一点，但不要太夸张。'){awaiting=true;$('answer').hidden=false;message('assistant','“骄傲”可以通过挺直上身或加大摆臂来表达。这个示例中，你希望怎样体现？可点击下方的预置回答继续。');$('intent').textContent='示例状态：等待澄清；此时仍播放原先动作。';}else if(text==='慢走、小步、克制的摆臂'){finish('slow','演示结果：播放慢速、小步、克制摆臂的已有示例。可在右侧查看参数。');}else if(text==='步幅18度，速度0.8倍，摆臂10度，上身前倾5度'){finish('numeric','演示结果：播放对应的数值控制示例。步幅18°、节奏0.8倍、摆臂10°、前倾5°；这些是已验证文件中的实际参数。');}else{message('assistant','分享版不调用模型，暂不理解任意描述。请选择预置示例体验流程，或直接切换右侧动作版本。');}};
+$('answer').onclick=()=>{$('message').value='加大摆臂，挺直上身';$('composer').requestSubmit();};
+document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('message').value=b.dataset.prompt;$('message').focus();});
+$('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit();}};
+$('reset').onclick=()=>{awaiting=false;$('answer').hidden=true;$('messages').replaceChildren();message('assistant','新的示例体验已开始。点击下方示例，查看预置澄清流程。');const wrap=document.createElement('div');wrap.className='suggestions';for(const text of ['让这个角色走得更骄傲一点，但不要太夸张。','慢走、小步、克制的摆臂','步幅18度，速度0.8倍，摆臂10度，上身前倾5度']){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{$('message').value=text;$('message').focus();};wrap.append(b);}$('messages').append(wrap);$('message').value='';$('intent').textContent='选择示例，或切换动作版本。';select('neutral');};
+await select('neutral');
